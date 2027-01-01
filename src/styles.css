@@ -354,3 +354,30 @@ legend {
   margin: 0.75rem 0 0;
   color: var(--danger);
 }
+
+/* 입력하는 중에 나타나도 화면이 밀리지 않게 아래에 띄운다. */
+.update {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.update button {
+  flex: none;
+  padding: 0 1rem;
+}
+
+/* 알림이 맨 아래 내용이나 초점이 간 칸을 가리지 않게 한다. */
+main:has(.update) {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+
+html:has(.update) {
+  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
