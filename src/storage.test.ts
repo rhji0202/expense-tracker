@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense } from './expense'
-import { loadExpenses, saveExpenses, STORAGE_KEY, StorageReadError } from './storage'
+import {
+  loadExpenses,
+  missingFrom,
+  parseBackup,
+  saveExpenses,
+  STORAGE_KEY,
+  StorageReadError,
+  toBackup,
+} from './storage'
 
 function fakeStore(raw?: string) {
   const data = new Map<string, string>(raw === undefined ? [] : [[STORAGE_KEY, raw]])
@@ -35,5 +43,26 @@ describe('저장소', () => {
     ['잘못된 금액', JSON.stringify({ version: 1, expenses: [{ ...sample, amount: '4500' }] })],
   ])('%s은 빈 목록으로 넘기지 않고 예외를 던진다', (_, raw) => {
     expect(() => loadExpenses(fakeStore(raw))).toThrow(StorageReadError)
+  })
+})
+
+describe('백업', () => {
+  it('내보낸 것을 그대로 되살린다', () =>
+    expect(parseBackup(toBackup([sample]))).toEqual([sample]))
+
+  it('모르는 칸은 버리고 같은 id는 한 번만 가져온다', () => {
+    const expenses = [{ ...sample, extra: 1 }, { ...sample, amount: 1 }]
+    expect(parseBackup(JSON.stringify({ version: 1, expenses }))).toEqual([sample])
+  })
+
+  it('저장하면 null이 되는 무한대를 거절한다', () => {
+    const text = toBackup([sample]).replace('"createdAt":1', '"createdAt":1e999')
+    expect(() => parseBackup(text)).toThrow(StorageReadError)
+  })
+
+  it('지금 있는 기록은 빼고 고른다', () => {
+    const edited = { ...sample, amount: 9000 }
+    const other = { ...sample, id: 'b' }
+    expect(missingFrom([edited], [sample, other])).toEqual([other])
   })
 })

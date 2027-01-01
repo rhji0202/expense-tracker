@@ -3,3 +3,5 @@ dist
 test-results
 playwright-report
 .DS_Store
+# 실제 지출이 담긴 백업 파일을 공개 저장소에 올리지 않는다.
+expense-backup-*.json
