@@ -122,3 +122,62 @@ test('다른 탭에서 적은 기록을 잃지 않는다', async ({ page, contex
   await add(other, { amount: '2000', category: '식비' })
   await expect(list(page)).toHaveCount(2)
 })
+
+test('금액 중간을 고쳐도 커서가 튀지 않는다', async ({ page }) => {
+  const amount = page.getByLabel('금액')
+  await amount.fill('123000')
+  await amount.blur()
+  await expect(amount).toHaveValue('123,000')
+  await amount.press('Home')
+  await amount.press('ArrowRight')
+  await amount.pressSequentially('45')
+  await amount.blur()
+  await expect(amount).toHaveValue('14,523,000')
+})
+
+test('볼 달의 연도를 키보드로 칠 수 있다', async ({ page }) => {
+  const month = page.getByLabel('볼 달')
+  await month.focus()
+  // 테스트 브라우저에서는 월 칸 다음이 연도 칸이다.
+  await month.press('Tab')
+  await page.keyboard.type('2026')
+  await expect(month).toHaveValue('2026-01')
+})
+
+test('고치는 중에 새 지출을 적거나 달을 옮겨도 고치던 내용을 잃지 않는다', async ({ page }) => {
+  await add(page, { amount: '4500', category: '카페·간식', memo: '라테' })
+  await list(page).getByRole('button', { name: '고치기' }).click()
+  const edit = page.getByRole('form', { name: '지출 고치기' })
+  await edit.getByLabel('메모').fill('고치는 중')
+
+  await add(page, { amount: '1500', category: '교통', date: '2026-12-31' })
+  await expect(page.getByRole('status')).toContainText('2026년 12월에 1,500원')
+  await expect(edit.getByLabel('메모')).toHaveValue('고치는 중')
+
+  page.once('dialog', (d) => d.dismiss())
+  await page.getByRole('button', { name: '이전 달' }).click()
+  await expect(edit.getByLabel('메모')).toHaveValue('고치는 중')
+
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: '이전 달' }).click()
+  await expect(page.getByTestId('total')).toHaveText('1,500원')
+})
+
+test('다른 탭에서 고친 칸을 되돌리지 않는다', async ({ page, context }) => {
+  await add(page, { amount: '1000', category: '식비' })
+  const other = await context.newPage()
+  await other.clock.setFixedTime(new Date('2027-01-15T08:00:00+09:00'))
+  await other.goto('./')
+  const edit = (p: Page) => p.getByRole('form', { name: '지출 고치기' })
+
+  await list(page).getByRole('button', { name: '고치기' }).click()
+  await list(other).getByRole('button', { name: '고치기' }).click()
+  await edit(other).getByLabel('금액').fill('7777')
+  await edit(other).getByRole('button', { name: '고친 내용 저장' }).click()
+  await expect(page.getByTestId('total')).toHaveText('7,777원')
+
+  await edit(page).getByLabel('메모').fill('김밥')
+  await edit(page).getByRole('button', { name: '고친 내용 저장' }).click()
+  await expect(list(page)).toContainText('김밥')
+  await expect(list(page)).toContainText('7,777원')
+})

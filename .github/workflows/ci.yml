@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# main은 병합한 순서대로 배포한다. PR은 새 커밋이 오면 이전 확인을 멈춘다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -37,8 +42,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5

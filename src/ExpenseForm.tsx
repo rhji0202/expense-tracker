@@ -15,8 +15,11 @@ import {
 
 type Props = {
   initial?: Expense
-  /** 저장에 성공하면 true. 실패하면 입력한 내용을 그대로 둔다. */
-  onSave: (input: ExpenseInput) => boolean
+  /**
+   * 저장에 성공하면 true. 실패하면 입력한 내용을 그대로 둔다.
+   * original은 고치기를 시작할 때의 기록이다.
+   */
+  onSave: (input: ExpenseInput, original?: Expense) => boolean
   onCancel?: () => void
 }
 
@@ -24,6 +27,7 @@ type Errors = Partial<Record<'amount' | 'date' | 'category', string>>
 
 export function ExpenseForm({ initial, onSave, onCancel }: Props) {
   const id = useId()
+  const [original] = useState(initial)
   const [amount, setAmount] = useState(initial ? formatNumber(initial.amount) : '')
   // null이면 아직 날짜를 고르지 않은 것. 앱을 밤새 열어 두어도 오늘 날짜가 된다.
   const [pickedDate, setPickedDate] = useState<string | null>(initial?.date ?? null)
@@ -32,9 +36,10 @@ export function ExpenseForm({ initial, onSave, onCancel }: Props) {
   const [errors, setErrors] = useState<Errors>({})
   const date = pickedDate ?? toLocalDate(new Date())
 
-  function changeAmount(text: string) {
-    const parsed = parseAmount(text)
-    setAmount(parsed === null ? text : formatNumber(parsed))
+  // 입력하는 중에 쉼표를 넣으면 커서가 끝으로 튀어 금액이 틀어진다. 입력을 마친 뒤에 넣는다.
+  function formatAmount() {
+    const parsed = parseAmount(amount)
+    if (parsed !== null) setAmount(formatNumber(parsed))
   }
 
   function submit(event: FormEvent) {
@@ -47,7 +52,7 @@ export function ExpenseForm({ initial, onSave, onCancel }: Props) {
     setErrors(found)
     if (parsed === null || Object.keys(found).length > 0) return
 
-    if (onSave({ amount: parsed, date, category, memo: memo.trim() }) && !initial) {
+    if (onSave({ amount: parsed, date, category, memo: memo.trim() }, original) && !initial) {
       setAmount('')
       setPickedDate(null)
       setCategory('')
@@ -77,7 +82,8 @@ export function ExpenseForm({ initial, onSave, onCancel }: Props) {
             autoComplete="off"
             placeholder="0"
             value={amount}
-            onChange={(e) => changeAmount(e.target.value)}
+            onChange={(e) => setAmount(e.target.value)}
+            onBlur={formatAmount}
             {...errorProps('amount')}
           />
           <span aria-hidden="true">원</span>

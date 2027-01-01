@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   expensesInMonth,
   formatWon,
@@ -13,6 +13,7 @@ import {
   type ExpenseInput,
 } from './expense'
 import { ExpenseForm } from './ExpenseForm'
+import { MonthInput } from './MonthInput'
 import { useExpenses } from './useExpenses'
 
 const MIN_MONTH = monthOf(MIN_DATE)
@@ -29,46 +30,60 @@ export function App() {
   const { expenses, error, add, update, remove } = useExpenses()
   const [month, setMonth] = useState(() => monthOf(toLocalDate(new Date())))
   const [editingId, setEditingId] = useState<string | null>(null)
+  const editDirty = useRef(false)
   const [notice, setNotice] = useState('')
 
   const shown = expensesInMonth(expenses, month)
   const { total, byCategory } = summarize(shown)
 
-  function changeMonth(next: string) {
-    // 월 선택기를 지우면 빈 값이 온다. 그때는 보던 달을 유지한다.
-    if (!/^\d{4}-\d{2}$/.test(next) || next < MIN_MONTH || next > MAX_MONTH) return
-    setMonth(next)
+  /** 고치던 내용이 있으면 버려도 되는지 묻는다. 계속해도 되면 true. */
+  function leaveEdit(): boolean {
+    if (editingId && editDirty.current && !window.confirm('고치던 내용을 버릴까요?')) return false
     setEditingId(null)
-    setNotice('')
-  }
-
-  function finish(saved: boolean, message: string, input?: ExpenseInput) {
-    if (!saved) {
-      setNotice('')
-      return false
-    }
-    // 다른 달의 지출을 저장해도 방금 적은 것이 바로 보이게 그 달로 옮긴다.
-    if (input) setMonth(monthOf(input.date))
-    setNotice(message)
     return true
   }
 
-  function save(input: ExpenseInput) {
-    const saved = finish(add(input), `${formatWon(input.amount)}을 저장했어요.`, input)
-    if (saved) setEditingId(null)
-    return saved
+  function startEdit(id: string) {
+    if (!leaveEdit()) return
+    editDirty.current = false
+    setEditingId(id)
   }
 
-  function saveEdit(id: string, input: ExpenseInput) {
-    const saved = finish(update(id, input), '고친 내용을 저장했어요.', input)
-    if (saved) setEditingId(null)
-    return saved
+  function changeMonth(next: string) {
+    if (next === month || !leaveEdit()) return
+    setMonth(next)
+    setNotice('')
+  }
+
+  function save(input: ExpenseInput) {
+    if (!add(input)) {
+      setNotice('')
+      return false
+    }
+    const saved = monthOf(input.date)
+    const elsewhere = saved !== month
+    // 다른 달의 지출도 바로 보이게 그 달로 옮긴다. 고치는 중이면 그 내용을 지키려고 그대로 둔다.
+    if (elsewhere && !editingId) setMonth(saved)
+    const where = elsewhere ? `${saved.replace('-', '년 ')}월에 ` : ''
+    setNotice(`${where}${formatWon(input.amount)}을 저장했어요.`)
+    return true
+  }
+
+  function saveEdit(original: Expense, input: ExpenseInput) {
+    if (!update(original, input)) {
+      setNotice('')
+      return false
+    }
+    setMonth(monthOf(input.date))
+    setEditingId(null)
+    setNotice('고친 내용을 저장했어요.')
+    return true
   }
 
   function confirmRemove(e: Expense) {
     const name = e.memo || resolveCategory(e.category).label
     if (!window.confirm(`${name} ${formatWon(e.amount)} 기록을 지울까요? 되돌릴 수 없어요.`)) return
-    finish(remove(e.id), '기록을 지웠어요.')
+    setNotice(remove(e.id) ? '기록을 지웠어요.' : '')
   }
 
   return (
@@ -85,14 +100,7 @@ export function App() {
           >
             ‹
           </button>
-          <input
-            type="month"
-            aria-label="볼 달"
-            min={MIN_MONTH}
-            max={MAX_MONTH}
-            value={month}
-            onChange={(e) => changeMonth(e.target.value)}
-          />
+          <MonthInput month={month} min={MIN_MONTH} max={MAX_MONTH} onChange={changeMonth} />
           <button
             type="button"
             aria-label="다음 달"
@@ -145,10 +153,10 @@ export function App() {
           <ul className="list">
             {shown.map((e) =>
               e.id === editingId ? (
-                <li key={e.id} className="editing">
+                <li key={e.id} className="editing" onChange={() => (editDirty.current = true)}>
                   <ExpenseForm
                     initial={e}
-                    onSave={(input) => saveEdit(e.id, input)}
+                    onSave={(input, original) => saveEdit(original ?? e, input)}
                     onCancel={() => setEditingId(null)}
                   />
                 </li>
@@ -165,7 +173,7 @@ export function App() {
                     <p className="money">{formatWon(e.amount)}</p>
                   </div>
                   <div className="entry-actions">
-                    <button type="button" onClick={() => setEditingId(e.id)}>
+                    <button type="button" onClick={() => startEdit(e.id)}>
                       고치기
                     </button>
                     <button type="button" className="danger" onClick={() => confirmRemove(e)}>

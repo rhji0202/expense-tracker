@@ -3,7 +3,7 @@ import type { Expense, ExpenseInput } from './expense'
 import { loadExpenses, saveExpenses, StorageReadError } from './storage'
 
 const READ_ERROR =
-  '저장된 기록을 읽지 못했어요. 원본을 덮어쓰지 않도록 저장을 멈췄어요. 새로고침해 보세요.'
+  '저장된 기록을 읽지 못했어요. 원본을 지키려고 저장을 멈췄어요. 브라우저 데이터를 지우지 말고 앱을 먼저 고쳐야 해요.'
 const WRITE_ERROR =
   '저장하지 못했어요. 저장 공간이 부족하거나 브라우저가 저장을 막고 있어요.'
 const MISSING_ERROR = '이 기록은 다른 탭에서 이미 지워졌어요.'
@@ -16,6 +16,12 @@ function read(): State {
   } catch {
     return { expenses: [], error: READ_ERROR }
   }
+}
+
+/** 고친 칸만 고른다. 그래야 다른 탭에서 고친 나머지 칸을 되돌리지 않는다. */
+function changedFields(input: ExpenseInput, original: Expense): Partial<ExpenseInput> {
+  const keys = Object.keys(input) as (keyof ExpenseInput)[]
+  return Object.fromEntries(keys.filter((k) => input[k] !== original[k]).map((k) => [k, input[k]]))
 }
 
 export function useExpenses() {
@@ -52,10 +58,12 @@ export function useExpenses() {
     ...state,
     add: (input: ExpenseInput) =>
       commit((all) => [...all, { ...input, id: crypto.randomUUID(), createdAt: Date.now() }]),
-    update: (id: string, input: ExpenseInput) =>
+    update: (original: Expense, input: ExpenseInput) =>
       commit((all) =>
-        all.some((e) => e.id === id)
-          ? all.map((e) => (e.id === id ? { ...e, ...input } : e))
+        all.some((e) => e.id === original.id)
+          ? all.map((e) => 
+              e.id === original.id ? { ...e, ...changedFields(input, original) } : e,
+            )
           : null,
       ),
     remove: (id: string) => commit((all) => all.filter((e) => e.id !== id)),
