@@ -12,6 +12,7 @@ import {
   type Expense,
   type ExpenseInput,
 } from './expense'
+import { Backup } from './Backup'
 import { ExpenseForm } from './ExpenseForm'
 import { MonthInput } from './MonthInput'
 import { useExpenses } from './useExpenses'
@@ -27,7 +28,7 @@ const dayLabel = new Intl.DateTimeFormat('ko-KR', {
 })
 
 export function App() {
-  const { expenses, error, add, update, remove } = useExpenses()
+  const { expenses, error, add, update, remove, backup, countMissing, restore } = useExpenses()
   const [month, setMonth] = useState(() => monthOf(toLocalDate(new Date())))
   const [editingId, setEditingId] = useState<string | null>(null)
   const editDirty = useRef(false)
@@ -84,6 +85,21 @@ export function App() {
     const name = e.memo || resolveCategory(e.category).label
     if (!window.confirm(`${name} ${formatWon(e.amount)} 기록을 지울까요? 되돌릴 수 없어요.`)) return
     setNotice(remove(e.id) ? '기록을 지웠어요.' : '')
+  }
+
+  /** 백업 단추는 맨 아래에 있고 안내는 맨 위에 있어서, 안내가 보이게 올린다. */
+  function announce(message: string) {
+    setNotice(message)
+    window.scrollTo(0, 0)
+  }
+
+  function restoreBackup(incoming: Expense[]) {
+    const added = restore(incoming)
+    if (!added) return announce('')
+    // 되살린 기록이 이 달에 없으면 가장 최근 기록이 있는 달을 보여 준다.
+    const months = added.map((e) => monthOf(e.date)).sort()
+    if (months.length > 0 && !months.includes(month) && !editingId) setMonth(months.at(-1)!)
+    announce(`기록 ${added.length}건을 되살렸어요.`)
   }
 
   return (
@@ -186,6 +202,13 @@ export function App() {
           </ul>
         )}
       </section>
+
+      <Backup
+        backup={backup}
+        countMissing={countMissing}
+        onRestore={restoreBackup}
+        onNotice={announce}
+      />
     </main>
   )
 }

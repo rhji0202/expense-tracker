@@ -18,7 +18,7 @@ const samples = [
   ['주거·통신', '55000', '2027-01-10', '휴대폰 요금'],
 ]
 
-async function capture(name, { width = 390, colorScheme = 'light', edit = false } = {}) {
+async function capture(name, { width = 390, colorScheme = 'light', edit = false, badBackup = false } = {}) {
   const page = await browser.newPage({
     viewport: { width, height: 844 },
     deviceScaleFactor: 2,
@@ -38,6 +38,11 @@ async function capture(name, { width = 390, colorScheme = 'light', edit = false 
     await page.getByRole('button', { name: '저장' }).click()
   }
   if (edit) await page.getByRole('button', { name: '고치기' }).first().click()
+  if (badBackup) {
+    const file = { name: 'photo.json', mimeType: 'application/json', buffer: Buffer.from('?') }
+    await page.getByLabel('백업 파일').setInputFiles(file)
+    await page.getByRole('alert').waitFor()
+  }
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
@@ -51,6 +56,7 @@ try {
   await capture('edit', { edit: true })
   await capture('dark', { colorScheme: 'dark' })
   await capture('narrow', { width: 320 })
+  await capture('backup-error', { width: 320, badBackup: true })
 } finally {
   await browser.close()
   await server.close()
@@ -60,4 +66,4 @@ if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)
 }
-console.log(`화면 4장을 ${out}에 저장했어요. 콘솔 오류와 가로 넘침은 없어요.`)
+console.log(`화면 5장을 ${out}에 저장했어요. 콘솔 오류와 가로 넘침은 없어요.`)
