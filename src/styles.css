@@ -185,6 +185,11 @@ legend {
   text-align: right;
 }
 
+.amount-input input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .amount-input:focus-within {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -219,7 +224,7 @@ legend {
   place-items: center;
   min-height: 2.75rem;
   padding: 0.25rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 0.5rem;
   font-size: 0.875rem;
   line-height: 1.2;
