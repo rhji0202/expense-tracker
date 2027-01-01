@@ -15,6 +15,7 @@ import {
 import { Backup } from './Backup'
 import { ExpenseForm } from './ExpenseForm'
 import { MonthInput } from './MonthInput'
+import { UpdateNotice } from './UpdateNotice'
 import { useExpenses } from './useExpenses'
 
 const MIN_MONTH = monthOf(MIN_DATE)
@@ -32,6 +33,7 @@ export function App() {
   const [month, setMonth] = useState(() => monthOf(toLocalDate(new Date())))
   const [editingId, setEditingId] = useState<string | null>(null)
   const editDirty = useRef(false)
+  const newDirty = useRef(false)
   const [notice, setNotice] = useState('')
 
   const shown = expensesInMonth(expenses, month)
@@ -42,6 +44,11 @@ export function App() {
     if (editingId && editDirty.current && !window.confirm('고치던 내용을 버릴까요?')) return false
     setEditingId(null)
     return true
+  }
+
+  function confirmReload(): boolean {
+    const unsaved = newDirty.current || (editingId !== null && editDirty.current)
+    return !unsaved || window.confirm('저장하지 않은 내용이 사라져요. 그래도 새로고침할까요?')
   }
 
   function startEdit(id: string) {
@@ -61,6 +68,7 @@ export function App() {
       setNotice('')
       return false
     }
+    newDirty.current = false
     const saved = monthOf(input.date)
     const elsewhere = saved !== month
     // 다른 달의 지출도 바로 보이게 그 달로 옮긴다. 고치는 중이면 그 내용을 지키려고 그대로 둔다.
@@ -140,7 +148,9 @@ export function App() {
         {notice}
       </p>
 
-      <ExpenseForm onSave={save} />
+      <div onChange={() => (newDirty.current = true)}>
+        <ExpenseForm onSave={save} />
+      </div>
 
       {byCategory.length > 0 && (
         <section aria-labelledby="by-category">
@@ -209,6 +219,8 @@ export function App() {
         onRestore={restoreBackup}
         onNotice={announce}
       />
+
+      <UpdateNotice confirmReload={confirmReload} />
     </main>
   )
 }

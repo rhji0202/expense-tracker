@@ -18,7 +18,7 @@ const samples = [
   ['주거·통신', '55000', '2027-01-10', '휴대폰 요금'],
 ]
 
-async function capture(name, { width = 390, colorScheme = 'light', edit = false, badBackup = false } = {}) {
+async function capture(name, { width = 390, colorScheme = 'light', edit = false, badBackup = false, update = false } = {}) {
   const page = await browser.newPage({
     viewport: { width, height: 844 },
     deviceScaleFactor: 2,
@@ -29,6 +29,14 @@ async function capture(name, { width = 390, colorScheme = 'light', edit = false,
   page.on('console', (m) => m.type() === 'error' && problems.push(`${name}: ${m.text()}`))
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`))
   await page.clock.setFixedTime(new Date('2027-01-15T12:30:00+09:00'))
+  if (update) {
+    // 앱이 확인하려고 받는 페이지만 새 버전처럼 바꾼다.
+    await page.route('**/expense-tracker/', async (route) => {
+      if (route.request().resourceType() !== 'fetch') return route.continue()
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace(/index-[^"]+\.js/, 'index-new.js') })
+    })
+  }
   await page.goto('http://localhost:4174/expense-tracker/')
   for (const [category, amount, date, memo] of samples) {
     await page.getByLabel('금액').fill(amount)
@@ -43,11 +51,13 @@ async function capture(name, { width = 390, colorScheme = 'light', edit = false,
     await page.getByLabel('백업 파일').setInputFiles(file)
     await page.getByRole('alert').waitFor()
   }
+  if (update) await page.getByText('새 버전이 있어요.').waitFor()
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
   if (overflow > 0) problems.push(`${name}: 가로로 ${overflow}px 넘침`)
-  await page.screenshot({ path: join(out, `${name}.png`), fullPage: true })
+  // 아래에 떠 있는 알림은 전체 페이지로 찍으면 중간에 걸려 보인다.
+  await page.screenshot({ path: join(out, `${name}.png`), fullPage: !update })
   await page.close()
 }
 
@@ -57,6 +67,7 @@ try {
   await capture('dark', { colorScheme: 'dark' })
   await capture('narrow', { width: 320 })
   await capture('backup-error', { width: 320, badBackup: true })
+  await capture('update', { width: 320, update: true })
 } finally {
   await browser.close()
   await server.close()
@@ -66,4 +77,4 @@ if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)
 }
-console.log(`화면 5장을 ${out}에 저장했어요. 콘솔 오류와 가로 넘침은 없어요.`)
+console.log(`화면 6장을 ${out}에 저장했어요. 콘솔 오류와 가로 넘침은 없어요.`)
