@@ -181,3 +181,32 @@ test('다른 탭에서 고친 칸을 되돌리지 않는다', async ({ page, con
   await expect(list(page)).toContainText('김밥')
   await expect(list(page)).toContainText('7,777원')
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`안내 글자와 분류 버튼 테두리가 잘 보인다 (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    const contrast = await page.evaluate(() => {
+      const luminance = (color: string) => {
+        const [r, g, b] = color.match(/[\d.]+/g)!.map((v) => {
+          const c = Number(v) / 255
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+        }) as [number, number, number]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const ratio = (a: string, b: string) => {
+        const [x, y] = [luminance(a), luminance(b)]
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+      }
+      const surface = getComputedStyle(document.querySelector('.form')!).backgroundColor
+      const input = document.querySelector('.amount-input input')!
+      const chip = document.querySelector('.chip span')!
+      return {
+        placeholder: ratio(getComputedStyle(input, '::placeholder').color, surface),
+        chipBorder: ratio(getComputedStyle(chip).borderTopColor, surface),
+      }
+    })
+    // WCAG AA: 글자는 4.5:1, 조작 요소의 테두리는 3:1 이상
+    expect.soft(contrast.placeholder).toBeGreaterThanOrEqual(4.5)
+    expect.soft(contrast.chipBorder).toBeGreaterThanOrEqual(3)
+  })
+}
