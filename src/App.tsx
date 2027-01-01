@@ -12,10 +12,14 @@ import {
   type Expense,
   type ExpenseInput,
 } from './expense'
-import { Backup } from './Backup'
+import { Backup, describe } from './Backup'
+import { periodLabel, type Budget } from './budget'
+import { BudgetPanel } from './BudgetPanel'
 import { ExpenseForm } from './ExpenseForm'
 import { MonthInput } from './MonthInput'
 import { UpdateNotice } from './UpdateNotice'
+import { missingFrom, type BackupData } from './storage'
+import { useBudgets } from './useBudgets'
 import { useExpenses } from './useExpenses'
 
 const MIN_MONTH = monthOf(MIN_DATE)
@@ -29,11 +33,13 @@ const dayLabel = new Intl.DateTimeFormat('ko-KR', {
 })
 
 export function App() {
-  const { expenses, error, add, update, remove, backup, countMissing, restore } = useExpenses()
+  const { expenses, error, add, update, remove, readStored, restore } = useExpenses()
+  const budget = useBudgets()
   const [month, setMonth] = useState(() => monthOf(toLocalDate(new Date())))
   const [editingId, setEditingId] = useState<string | null>(null)
   const editDirty = useRef(false)
   const newDirty = useRef(false)
+  const budgetDirty = useRef(false)
   const [notice, setNotice] = useState('')
 
   const shown = expensesInMonth(expenses, month)
@@ -47,7 +53,8 @@ export function App() {
   }
 
   function confirmReload(): boolean {
-    const unsaved = newDirty.current || (editingId !== null && editDirty.current)
+    const unsaved =
+      newDirty.current || budgetDirty.current || (editingId !== null && editDirty.current)
     return !unsaved || window.confirm('저장하지 않은 내용이 사라져요. 그래도 새로고침할까요?')
   }
 
@@ -89,6 +96,20 @@ export function App() {
     return true
   }
 
+  function saveBudget(next: Budget) {
+    if (!budget.set(next)) {
+      setNotice('')
+      return false
+    }
+    const period = periodLabel(budget.budgets, next.month)
+    setNotice(
+      next.amount === null
+        ? `${period} 예산을 없앴어요.`
+        : `${period} 한 달 예산은 ${formatWon(next.amount)}이에요.`,
+    )
+    return true
+  }
+
   function confirmRemove(e: Expense) {
     const name = e.memo || resolveCategory(e.category).label
     if (!window.confirm(`${name} ${formatWon(e.amount)} 기록을 지울까요? 되돌릴 수 없어요.`)) return
@@ -101,13 +122,31 @@ export function App() {
     window.scrollTo(0, 0)
   }
 
-  function restoreBackup(incoming: Expense[]) {
-    const added = restore(incoming)
+  function collectBackup(): BackupData | null {
+    const all = readStored()
+    // 예산만 읽지 못하면 지출이라도 백업하게 한다. 예산이 빠진다는 안내는 화면 위에 나온다.
+    return all && { expenses: all, budgets: budget.readStored() ?? [] }
+  }
+
+  /** 예산은 지금 하나도 없을 때만 되살린다. 일부만 더하면 지금 이어지는 예산이 달라진다. */
+  function findMissing(incoming: BackupData): BackupData | null {
+    const all = readStored()
+    if (!all) return null
+    const noBudget = budget.readStored()?.length === 0
+    return {
+      expenses: missingFrom(all, incoming.expenses),
+      budgets: noBudget ? incoming.budgets : [],
+    }
+  }
+
+  function restoreBackup(missing: BackupData) {
+    if (missing.budgets.length > 0 && !budget.restore(missing.budgets)) return announce('')
+    const added = restore(missing.expenses)
     if (!added) return announce('')
     // 되살린 기록이 이 달에 없으면 가장 최근 기록이 있는 달을 보여 준다.
     const months = added.map((e) => monthOf(e.date)).sort()
     if (months.length > 0 && !months.includes(month) && !editingId) setMonth(months.at(-1)!)
-    announce(`기록 ${added.length}건을 되살렸어요.`)
+    announce(`${describe({ ...missing, expenses: added })}을 되살렸어요.`)
   }
 
   return (
@@ -137,11 +176,23 @@ export function App() {
         <p className="total" data-testid="total">
           {formatWon(total)}
         </p>
+        <BudgetPanel
+          budgets={budget.budgets}
+          month={month}
+          spent={total}
+          onSave={saveBudget}
+          onDirty={(dirty) => (budgetDirty.current = dirty)}
+        />
       </header>
 
       {error && (
         <p className="error" role="alert">
           {error}
+        </p>
+      )}
+      {budget.error && (
+        <p className="error" role="alert">
+          {budget.error}
         </p>
       )}
       <p className="notice" role="status">
@@ -214,8 +265,8 @@ export function App() {
       </section>
 
       <Backup
-        backup={backup}
-        countMissing={countMissing}
+        collect={collectBackup}
+        findMissing={findMissing}
         onRestore={restoreBackup}
         onNotice={announce}
       />

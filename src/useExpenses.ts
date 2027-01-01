@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Expense, ExpenseInput } from './expense'
-import { loadExpenses, missingFrom, saveExpenses, StorageReadError, toBackup } from './storage'
+import { loadExpenses, missingFrom, saveExpenses, StorageReadError } from './storage'
 
 const READ_ERROR =
   '저장된 기록을 읽지 못했어요. 원본을 지키려고 저장을 멈췄어요. 브라우저 데이터를 지우지 말고 앱을 먼저 고쳐야 해요.'
@@ -64,17 +64,6 @@ export function useExpenses() {
     }
   }
 
-  /** 백업 파일에 넣을 글자와 건수. */
-  function backup(): { text: string; count: number } | null {
-    const all = readStored()
-    return all && { text: toBackup(all), count: all.length }
-  }
-
-  function countMissing(incoming: Expense[]): number | null {
-    const all = readStored()
-    return all && missingFrom(all, incoming).length
-  }
-
   /** 지금 없는 기록만 더하고, 더한 기록을 돌려준다. 저장하지 못하면 null. */
   function restore(incoming: Expense[]): Expense[] | null {
     let added: Expense[] = []
@@ -87,8 +76,7 @@ export function useExpenses() {
 
   return {
     ...state,
-    backup,
-    countMissing,
+    readStored,
     restore,
     add: (input: ExpenseInput) =>
       commit((all) => [...all, { ...input, id: crypto.randomUUID(), createdAt: Date.now() }]),

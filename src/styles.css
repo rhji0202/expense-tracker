@@ -114,8 +114,56 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.budget {
+  margin-top: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  text-align: left;
+}
+
+.budget-left {
+  font-weight: 600;
+}
+
+.budget-left.over {
+  color: var(--danger);
+}
+
+.budget-total {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.budget .bar {
+  display: block;
+}
+
+.budget button {
+  flex: none;
+  padding: 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.budget-row button {
+  margin-right: -0.75rem;
+}
+
+.budget-form {
+  margin-top: 0.5rem;
+  text-align: left;
+}
+
 .notice {
   min-height: 1.5rem;
+  word-break: keep-all;
   margin: 0.25rem 0 0.5rem;
   color: var(--accent);
   text-align: center;
@@ -251,6 +299,7 @@ legend {
 
 .form-actions button {
   flex: 1;
+  word-break: keep-all;
 }
 
 .primary {
