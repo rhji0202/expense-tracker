@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import {
+  AMOUNT_ERROR,
   CATEGORIES,
   formatNumber,
   isValidDate,
@@ -46,7 +47,7 @@ export function ExpenseForm({ initial, onSave, onCancel }: Props) {
     event.preventDefault()
     const parsed = parseAmount(amount)
     const found: Errors = {}
-    if (parsed === null) found.amount = '1원부터 999,999,999원까지 숫자로 적어 주세요.'
+    if (parsed === null) found.amount = AMOUNT_ERROR
     if (!category) found.category = '분류를 골라 주세요.'
     if (!isValidDate(date)) found.date = '날짜를 골라 주세요.'
     setErrors(found)

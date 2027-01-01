@@ -18,7 +18,7 @@ const samples = [
   ['주거·통신', '55000', '2027-01-10', '휴대폰 요금'],
 ]
 
-async function capture(name, { width = 390, colorScheme = 'light', edit = false, badBackup = false, update = false } = {}) {
+async function capture(name, { width = 390, colorScheme = 'light', edit = false, badBackup = false, budget = '', budgetForm = false, update = false } = {}) {
   const page = await browser.newPage({
     viewport: { width, height: 844 },
     deviceScaleFactor: 2,
@@ -45,6 +45,12 @@ async function capture(name, { width = 390, colorScheme = 'light', edit = false,
     await page.getByLabel('메모').fill(memo)
     await page.getByRole('button', { name: '저장' }).click()
   }
+  if (budget) {
+    await page.getByRole('button', { name: '예산 정하기' }).click()
+    await page.getByLabel('한 달 예산').fill(budget)
+    await page.getByRole('button', { name: '예산 저장' }).click()
+  }
+  if (budgetForm) await page.getByRole('button', { name: '예산 바꾸기' }).click()
   if (edit) await page.getByRole('button', { name: '고치기' }).first().click()
   if (badBackup) {
     const file = { name: 'photo.json', mimeType: 'application/json', buffer: Buffer.from('?') }
@@ -62,10 +68,11 @@ async function capture(name, { width = 390, colorScheme = 'light', edit = false,
 }
 
 try {
-  await capture('light')
+  await capture('light', { budget: '500000' })
   await capture('edit', { edit: true })
-  await capture('dark', { colorScheme: 'dark' })
-  await capture('narrow', { width: 320 })
+  await capture('dark', { colorScheme: 'dark', budget: '70000' })
+  await capture('narrow', { width: 320, budget: '999999999' })
+  await capture('budget-form', { width: 320, budget: '500000', budgetForm: true })
   await capture('backup-error', { width: 320, badBackup: true })
   await capture('update', { width: 320, update: true })
 } finally {
@@ -77,4 +84,4 @@ if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)
 }
-console.log(`화면 6장을 ${out}에 저장했어요. 콘솔 오류와 가로 넘침은 없어요.`)
+console.log(`화면 7장을 ${out}에 저장했어요. 콘솔 오류와 가로 넘침은 없어요.`)

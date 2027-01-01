@@ -1,33 +1,42 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { toLocalDate, type Expense } from './expense'
+import { toLocalDate } from './expense'
 import { shareOrDownload } from './shareOrDownload'
-import { parseBackup } from './storage'
+import { parseBackup, toBackup, type BackupData } from './storage'
 
 /** 기록은 한 건에 200바이트쯤이다. 동영상 같은 파일을 골라 앱이 멈추는 것을 막는다. */
 const MAX_FILE_BYTES = 10_000_000
 
 type Props = {
   /** 아래 둘은 저장된 기록을 읽을 수 없으면 null. 오류는 화면 위에 나온다. */
-  backup: () => { text: string; count: number } | null
-  countMissing: (incoming: Expense[]) => number | null
-  onRestore: (incoming: Expense[]) => void
+  collect: () => BackupData | null
+  findMissing: (incoming: BackupData) => BackupData | null
+  onRestore: (missing: BackupData) => void
   onNotice: (message: string) => void
 }
 
-export function Backup({ backup, countMissing, onRestore, onNotice }: Props) {
+/** "기록 2건과 예산"처럼 적는다. 둘 다 없으면 빈 글자다. */
+export function describe({ expenses, budgets }: BackupData): string {
+  const parts = []
+  if (expenses.length > 0) parts.push(`기록 ${expenses.length}건`)
+  if (budgets.length > 0) parts.push('예산')
+  return parts.join('과 ')
+}
+
+export function Backup({ collect, findMissing, onRestore, onNotice }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
 
   async function exportFile() {
     setError('')
-    const made = backup()
-    if (!made) return onNotice('')
-    if (made.count === 0) return setError('백업할 기록이 아직 없어요.')
+    const data = collect()
+    if (!data) return onNotice('')
+    const what = describe(data)
+    if (!what) return setError('백업할 기록이 아직 없어요.')
     const name = `expense-backup-${toLocalDate(new Date())}.json`
     try {
-      const result = await shareOrDownload(new File([made.text], name, { type: 'application/json' }))
-      if (result === 'shared') onNotice(`기록 ${made.count}건을 백업 파일로 내보냈어요.`)
-      if (result === 'downloaded') onNotice(`기록 ${made.count}건을 백업 파일로 내려받아요.`)
+      const result = await shareOrDownload(new File([toBackup(data)], name, { type: 'application/json' }))
+      if (result === 'shared') onNotice(`${what}을 백업 파일로 내보냈어요.`)
+      if (result === 'downloaded') onNotice(`${what}을 백업 파일로 내려받아요.`)
     } catch {
       setError('백업 파일을 내보내지 못했어요. 다시 눌러 주세요.')
     }
@@ -38,7 +47,7 @@ export function Backup({ backup, countMissing, onRestore, onNotice }: Props) {
     const file = input.files?.[0]
     setError('')
     if (!file) return
-    let incoming: Expense[]
+    let incoming: BackupData
     try {
       if (file.size > MAX_FILE_BYTES) throw new Error('too large')
       incoming = parseBackup(await file.text())
@@ -48,11 +57,12 @@ export function Backup({ backup, countMissing, onRestore, onNotice }: Props) {
       // 비워야 같은 파일을 다시 골라도 change 이벤트가 온다.
       input.value = ''
     }
-    const count = countMissing(incoming)
-    if (count === null) return onNotice('')
-    if (count === 0) return onNotice('백업 파일의 기록이 이미 모두 있어요.')
-    const question = `백업 파일의 ${incoming.length}건 가운데 지금 없는 ${count}건을 더할까요? 지금 있는 기록은 바꾸지 않아요.`
-    if (window.confirm(question)) onRestore(incoming)
+    const missing = findMissing(incoming)
+    if (!missing) return onNotice('')
+    const what = describe(missing)
+    if (!what) return onNotice('백업 파일의 기록이 이미 모두 있어요.')
+    const question = `백업 파일에서 지금 없는 ${what}을 더할까요? 지금 있는 것은 바꾸지 않아요.`
+    if (window.confirm(question)) onRestore(missing)
   }
 
   return (

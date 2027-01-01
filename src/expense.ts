@@ -26,6 +26,7 @@ export type Expense = ExpenseInput & {
 }
 
 export const MAX_AMOUNT = 999_999_999
+export const AMOUNT_ERROR = '1원부터 999,999,999원까지 숫자로 적어 주세요.'
 export const MAX_MEMO = 100
 export const MIN_DATE = '2000-01-01'
 export const MAX_DATE = '2099-12-31'

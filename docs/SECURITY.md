@@ -18,7 +18,7 @@ flowchart LR
     CI --> Pages["GitHub Pages"]
   end
   subgraph Phone["내 휴대폰"]
-    App["앱"] <--> LS[("localStorage<br/>지출 기록")]
+    App["앱"] <--> LS[("localStorage<br/>지출 기록 · 예산")]
     Other["rhji0202.github.io의<br/>다른 페이지"] -.->|"같은 출처라 접근 가능"| LS
   end
   Pages -->|"코드만 내려온다<br/>새 버전 확인도 같은 길"| App
